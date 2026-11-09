@@ -1,6 +1,6 @@
 // Run: node test/parsers.test.js   (fixtures are the markup captured from the live sites on 2026-11-09)
 const assert = require('assert');
-const { parseTanishq, parseMalabar, updatedMalabar, parseGoodreturns, parseKalyan, parseJoyalukkas, updatedJoyalukkas } = require('../parsers');
+const { parseTanishq, parseMalabar, updatedMalabar, parseGoodreturns, parseGeneric, parseKalyan, parseJoyalukkas, updatedJoyalukkas } = require('../parsers');
 
 // Real response captured 2026-12-12 from Malabar's getMetalRate GraphQL GET (includes stale rows: 9k dated 2026-11-30, 99.9x purities).
 const malabar = JSON.stringify({ data: { getMetalRate: { items: [
@@ -24,6 +24,11 @@ assert.deepStrictEqual(parseTanishq(tanishq), { '22K': 13305, '24K': 14515, '18K
 const tableOnly = '<h3>22 Kt Gold Rate</h3><table class="table goldrate-table fixedhgt"><thead><tr><th>Grammage</th></tr></thead><tbody><tr><td>1 G</td><td><span>₹ 13305</span><div>';
 assert.deepStrictEqual(parseTanishq(tableOnly), { '22K': 13305 });
 assert.deepStrictEqual(parseTanishq('<html>Access Denied</html>'), {});
+
+// PNG: captured markup (9 Nov 2026), site-wide "Today's Rate" ticker rendered on every page.
+const png = '<li>24K Gold <span class="price" style="color:black">₹14326</span></li><li>22K Gold <span class="price" style="color:black">₹13259</span></li><li>18K Gold <span class="price" style="color:black">₹11213</span></li><li>14K Gold <span class="price" style="color:black">₹8575</span></li><li>9K Gold <span class="price" style="color:black">₹5549</span></li><li>Platinum <span class="price" style="color:black">₹7660</span></li><li>Silver <span class="price" style="color:black">₹191</span></li>';
+assert.deepStrictEqual(parseGeneric(png), { '24K': 14326, '22K': 13259, '18K': 11213, '14K': 8575, '9K': 5549 });
+
 // Kalyan: first table of store.kalyanjewellers.net/gold-rate/india/en captured 2026-12-12 (React <!-- --> markers included), per 10 g.
 const kalyan = '<h2>x</h2><table><thead><tr><th>Gold Purity per 10g</th><th>Today</th><th>Yesterday</th></tr></thead><tbody><tr><td>24k</td><td>₹<!-- -->129440</td><td>₹<!-- -->128510</td></tr><tr><td>22k</td><td>₹<!-- -->118650</td><td>₹<!-- -->117800</td></tr><tr><td>18k</td><td>₹<!-- -->97080</td><td>₹<!-- -->96380</td></tr><tr><td>14k</td><td>₹<!-- -->75510</td><td>₹<!-- -->74960</td></tr></tbody></table><table><thead><tr><th>24K Gold Purity</th></tr></thead><tbody><tr><td>1gm</td><td>₹<!-- -->12944</td></tr></tbody></table>';
 assert.deepStrictEqual(parseKalyan(kalyan), { '24K': 12944, '22K': 11865, '18K': 9708, '14K': 7551 });

@@ -28,6 +28,7 @@ On first start the server backfills ~5 years of daily gold, silver and USD/INR i
 | Malabar | JSON GraphQL GET `malabargoldanddiamonds.com/graphql-magento` (`getMetalRate`, the call the rates page makes; no browser needed). Gives 24K/22K/21K/18K/14K; rows older than the newest date are dropped | verified live 12 Dec 2026 (24K 12944, 22K 11865) |
 | Kalyan | store.kalyanjewellers.net/gold-rate/india/en (server-rendered per-10g table, converted to per gram; gives 24K/22K/18K/14K; page has a date but no time) | verified live 12 Dec 2026 (24K 12944) |
 | Joyalukkas | JSON GraphQL GET `joyalukkas.in/graphql` `getgoldrates` (the call the rates page makes): the **online store** rate incl. 24K/22K/18K/14K, silver and platinum, with the site's timestamp | verified live 12 Dec 2026 (24K 12944) |
+| PNG Jewellers | pngjewellers.com/ (the gold-rate ticker is a site-wide theme snippet, not a dedicated page — no `/todays-rates` page exists, so the homepage is used) | parser tested on captured markup (9 Nov 2026) |
 
 **Tanishq** is geo-blocked: from a US IP it returns `403 Access Blocked (Geo Location: US)` (verified 12 Dec 2026), so run the server from an Indian connection. **Malabar** works from anywhere: its rates page is script-rendered, so the server reads the JSON API behind it. If a feed shows `no feed`, hover the badge for the error. Parser tests: `node test/parsers.test.js`.
 

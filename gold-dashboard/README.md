@@ -28,6 +28,7 @@ On first start the server backfills ~5 years of daily gold, silver and USD/INR i
 | Malabar | JSON GraphQL GET `malabargoldanddiamonds.com/graphql-magento` (`getMetalRate`, the call the rates page makes; no browser needed). Gives 24K/22K/21K/18K/14K; rows older than the newest date are dropped | verified live 12 Dec 2026 (24K 12944, 22K 11865) |
 | Kalyan | store.kalyanjewellers.net/gold-rate/india/en (server-rendered per-10g table, converted to per gram; gives 24K/22K/18K/14K; page has a date but no time) | verified live 12 Dec 2026 (24K 12944) |
 | Joyalukkas | JSON GraphQL GET `joyalukkas.in/graphql` `getgoldrates` (the call the rates page makes): the **online store** rate incl. 24K/22K/18K/14K, silver and platinum, with the site's timestamp | verified live 12 Dec 2026 (24K 12944) |
+| PNG Jewellers | pngjewellers.com/pages/metal-rates (server-rendered Shopify page; **online-purchase** rate: 24K/22K/18K/14K/9K, platinum, silver, with the site's own IST timestamp) | verified live 12 Dec 2026 (24K 12787) |
 
 **Tanishq** is geo-blocked: from a US IP it returns `403 Access Blocked (Geo Location: US)` (verified 12 Dec 2026), so run the server from an Indian connection. **Malabar** works from anywhere: its rates page is script-rendered, so the server reads the JSON API behind it. If a feed shows `no feed`, hover the badge for the error. Parser tests: `node test/parsers.test.js`.
 
@@ -37,6 +38,6 @@ Node's built-in `fetch` ignores `HTTP(S)_PROXY` by default. If you run the serve
 ## Data honesty
 Jeweller sites have no public API and many render rates with JavaScript or block bots. Each seller shows one badge:
 `live` (parsed from the site) · `manual` (from `manual-rates.json`) · `stale` (last good value, feed now failing) · `no feed` (nothing available). No numbers are invented.
-To fill gaps, edit `manual-rates.json` (reloaded each poll; PNG is pre-filled from the app screenshot dated 7 Nov 2026). To fix a feed, change its URL with `FEED_TANISHQ=<url>` etc. or edit the `FEEDS` list / parser in `server.js`.
+To fill gaps, edit `manual-rates.json` (reloaded each poll). A manual row is only used while a seller's live feed is unavailable; the PNG entry there is a dated 7 Nov 2026 app-screenshot fallback, so a stale PNG row means its live feed is down. To fix a feed, change its URL with `FEED_TANISHQ=<url>` etc. or edit the `FEEDS` list / parser in `server.js`.
 
 Env: `PORT`, `DATA_FILE`, `SPOT_INTERVAL_MS`, `RETAIL_INTERVAL_MS`, `IMPORT_DUTY`.

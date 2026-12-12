@@ -1,6 +1,6 @@
 // Run: node test/parsers.test.js   (fixtures are the markup captured from the live sites on 2026-11-09)
 const assert = require('assert');
-const { parseTanishq, parseMalabar, updatedMalabar, parseGoodreturns, parseKalyan, parseJoyalukkas, updatedJoyalukkas } = require('../parsers');
+const { parseTanishq, parseMalabar, updatedMalabar, parseGoodreturns, parseKalyan, parseJoyalukkas, updatedJoyalukkas, parsePng, updatedPng } = require('../parsers');
 
 // Real response captured 2026-12-12 from Malabar's getMetalRate GraphQL GET (includes stale rows: 9k dated 2026-11-30, 99.9x purities).
 const malabar = JSON.stringify({ data: { getMetalRate: { items: [
@@ -36,6 +36,15 @@ assert.strictEqual(updatedJoyalukkas(joy), '2026-12-12T05:24:06.000Z'); // 10:54
 assert.deepStrictEqual(parseJoyalukkas('{"errors":[{"message":"x"}]}'), {});
 assert.deepStrictEqual(parseJoyalukkas('<html>blocked</html>'), {});
 assert.strictEqual(updatedJoyalukkas('nope'), null);
+
+// PNG: markup from pngjewellers.com/pages/metal-rates captured 2026-12-12 (the list appears twice: header popup + page; first wins).
+const png = '<style>.metal-pricing-popup ul li { display:flex }</style><ul> <li>24K Gold <span class="price" style="color:black">₹12787</span></li> <li>22K Gold <span class="price" style="color:black">₹11835</span></li> <li>18K Gold <span class="price" style="color:black">₹10008</span></li> <li>14K Gold <span class="price" style="color:black">₹7654</span></li> <li>9K Gold <span class="price" style="color:black">₹4953</span></li> <li>Platinum <span class="price" style="color:black">₹5820</span></li> <li>Silver <span class="price" style="color:black">₹157</span></li> </ul> <p class="updated-time">Updated on <span id="update-time" style="color:black"> Saturday, December 12, 2026 at 09:47 AM </span></p> <ul><li>24K Gold <span class="price">₹99999</span></li></ul>';
+assert.deepStrictEqual(parsePng(png), { '24K': 12787, '22K': 11835, '18K': 10008, '14K': 7654, '9K': 4953, platinum: 5820, silver: 157 });
+assert.strictEqual(updatedPng(png), '2026-12-12T04:17:00.000Z'); // 09:47 AM IST
+assert.strictEqual(updatedPng('<span id="update-time"> Tuesday, November 10, 2026 at 02:05 PM </span>'), '2026-11-10T08:35:00.000Z'); // PM handling
+assert.strictEqual(updatedPng('<span id="update-time"> Friday, December 11, 2026 at 12:30 AM </span>'), '2026-12-10T19:00:00.000Z'); // 12 AM = 00:30
+assert.deepStrictEqual(parsePng('<html>nothing</html>'), {});
+assert.strictEqual(updatedPng('nope'), null);
 
 // Goodreturns: raw HTML (captured 2026-12-12) and plain-text/markdown (captured 2026-11-07); price precedes its karat label.
 const grHtml = '<p>Today\'s gold price in India stands at <strong>&#8377;12,938</strong> per gram for 24 karat gold (99.9&percnt; purity), <strong>&#8377;11,860</strong> per gram for 22 karat gold (91.6&percnt; purity), and <strong>&#8377;9,704</strong> per gram for 18 karat gold (75&percnt; purity).</p>';

@@ -5,7 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const H = require('./history');
-const { parseGoodreturns, parseGeneric, parseTanishq, parseMalabar, updatedMalabar, parseKalyan, parseJoyalukkas, updatedJoyalukkas } = require('./parsers');
+const { parseGoodreturns, parseGeneric, parseTanishq, parseMalabar, updatedMalabar, parseKalyan, parseJoyalukkas, updatedJoyalukkas, parsePng, updatedPng } = require('./parsers');
 
 const PORT = Number(process.env.PORT) || 4000;
 const MOCK = process.env.MOCK === '1';
@@ -89,7 +89,7 @@ const FEEDS = [
   { id: 'malabar', name: 'Malabar Gold & Diamonds', url: MALABAR_URL, parse: parseMalabar, updated: updatedMalabar },
   { id: 'kalyan', name: 'Kalyan Jewellers', url: 'https://store.kalyanjewellers.net/gold-rate/india/en', parse: parseKalyan },
   { id: 'joyalukkas', name: 'Joyalukkas', url: JOYALUKKAS_URL, parse: parseJoyalukkas, updated: updatedJoyalukkas },
-  { id: 'png', name: 'PNG Jewellers', url: 'https://www.pngjewellers.com/todays-rates', parse: parseGeneric },
+  { id: 'png', name: 'PNG Jewellers', url: 'https://www.pngjewellers.com/pages/metal-rates', parse: parsePng, updated: updatedPng },
 ];
 
 function mockRetail() {

@@ -30,14 +30,26 @@ function parseTanishq(text) {
   }
   return out;
 }
-// Malabar: server-rendered <h3>13255.00 INR/gms</h3><p>22k (916)</p> ... <p>Last updated:2026-11-09,10:09:56</p> (no 18K shown).
+// Malabar: the rates page is a script-rendered SPA; its data comes from a plain JSON GraphQL GET (see MALABAR_URL in server.js):
+// {"data":{"getMetalRate":{"items":[{"entry_date":"2026-12-12","entry_time":"09:26:48","purity":"24k","unit":"G","rate":"12944.00",...},...]}}}
+// The list mixes today's rows with old ones (e.g. a 9k row dated weeks ago), so only rows from the newest date are used; stale karats are dropped, not shown.
+function malabarRows(text) {
+  let items;
+  try { items = JSON.parse(text).data.getMetalRate.items; } catch { return []; }
+  const rows = (Array.isArray(items) ? items : []).filter(i => i && /^\d{1,2}k$/i.test(i.purity) && Number(i.rate) > 0);
+  const newest = rows.reduce((m, i) => (i.entry_date > m ? i.entry_date : m), '');
+  return rows.filter(i => i.entry_date === newest);
+}
 function parseMalabar(text) {
   const out = {};
-  for (const m of text.matchAll(/([\d,]+(?:\.\d+)?)\s*INR\s*\/\s*gms?\s*<\/h3>\s*<p[^>]*>\s*(\d{1,2})\s*k/gi)) out[m[2] + 'K'] = num(m[1]);
+  for (const i of malabarRows(text)) out[i.purity.toUpperCase()] = Number(i.rate);
   return out;
 }
 function updatedMalabar(text) { // site time is IST
-  const m = text.match(/Last updated:\s*(\d{4}-\d{2}-\d{2}),\s*(\d{2}:\d{2}:\d{2})/i);
-  return m ? new Date(`${m[1]}T${m[2]}+05:30`).toISOString() : null;
+  const rows = malabarRows(text);
+  if (!rows.length) return null;
+  const time = rows.reduce((m, i) => (i.entry_time > m ? i.entry_time : m), '');
+  const d = new Date(`${rows[0].entry_date}T${time}+05:30`);
+  return isNaN(d) ? null : d.toISOString();
 }
 module.exports = { parseGoodreturns, parseGeneric, parseTanishq, parseMalabar, updatedMalabar };

@@ -25,9 +25,9 @@ On first start the server backfills ~5 years of daily gold, silver and USD/INR i
 |---|---|---|
 | Goodreturns | goodreturns.in/gold-rates (intro sentence: price comes before its karat label) | verified against the live page, 12 Dec 2026 |
 | Tanishq | tanishq.co.in/gold-rate.html (`data-goldrate24kt/22kt/18kt` attributes) | parser tested on captured markup (9 Nov 2026) |
-| Malabar | malabargoldanddiamonds.com/in/pan-india/en/live-gold-rate.html (22K, 24K only; site shows no 18K) | parser tested on captured markup (9 Nov 2026) |
+| Malabar | JSON GraphQL GET `malabargoldanddiamonds.com/graphql-magento` (`getMetalRate`, the call the rates page makes; no browser needed). Gives 24K/22K/21K/18K/14K; rows older than the newest date are dropped | verified live 12 Dec 2026 (24K 12944, 22K 11865) |
 
-Tanishq and Malabar are server-rendered but sit behind bot protection / geo-restriction: plain fetches from outside India returned empty pages, while a browser session on an Indian IP saw the rates. Run the server from an Indian connection. Verified 12 Dec 2026: from a US IP Tanishq returns `403 Access Blocked (Geo Location: US)`, and Malabar returns a page whose rates are filled in by JavaScript (not in the HTML), so Malabar needs a headless browser or its internal rates API. If a feed still shows `no feed`, hover the badge for the error. Parser tests: `node test/parsers.test.js`.
+**Tanishq** is geo-blocked: from a US IP it returns `403 Access Blocked (Geo Location: US)` (verified 12 Dec 2026), so run the server from an Indian connection. **Malabar** works from anywhere: its rates page is script-rendered, so the server reads the JSON API behind it. If a feed shows `no feed`, hover the badge for the error. Parser tests: `node test/parsers.test.js`.
 
 ## Behind a proxy
 Node's built-in `fetch` ignores `HTTP(S)_PROXY` by default. If you run the server somewhere that needs a proxy (corporate network, cloud sandbox), start it with `NODE_USE_ENV_PROXY=1 node server.js` (Node 22.21+/24+).

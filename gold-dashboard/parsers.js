@@ -52,4 +52,31 @@ function updatedMalabar(text) { // site time is IST
   const d = new Date(`${rows[0].entry_date}T${time}+05:30`);
   return isNaN(d) ? null : d.toISOString();
 }
-module.exports = { parseGoodreturns, parseGeneric, parseTanishq, parseMalabar, updatedMalabar };
+// Kalyan: store.kalyanjewellers.net/gold-rate/india/en is server-rendered. The first table is "Gold Purity per 10g | Today | Yesterday"
+// with rows like <td>24k</td><td>₹<!-- -->129440</td> (React inserts <!-- --> between the symbol and the number). Rates are per 10 g -> /10.
+function parseKalyan(text) {
+  const html = text.replace(/<!--[\s\S]*?-->/g, '');
+  const t = html.match(/<table[^>]*>(?:(?!<\/table>)[\s\S])*?Gold Purity per 10g[\s\S]*?<\/table>/i);
+  if (!t) return {};
+  const out = {};
+  for (const m of t[0].matchAll(/<td[^>]*>\s*(\d{1,2})\s*k\s*<\/td>\s*<td[^>]*>\s*₹\s*([\d,]+(?:\.\d+)?)/gi)) out[m[1] + 'K'] = num(m[2]) / 10;
+  return out;
+}
+// Joyalukkas: the rates page calls the GraphQL GET `getgoldrates` (see JOYALUKKAS_URL in server.js); the response is the ONLINE store rate:
+// {"data":{"getgoldrates":{"metal_rate_time":"2026-12-12 10:54:06","Data":[{"BRANCH_NAME":"ONLINE SHOP BANGALORE","GOLD_24KT_RATE":"12944",...,"SILVER_RATE":"170","PLATINUM_RATE":"5553"}]}}}
+function joyalukkasRow(text) {
+  try { const d = JSON.parse(text).data.getgoldrates; return (d && Array.isArray(d.Data) && d.Data[0]) ? { row: d.Data[0], time: d.metal_rate_time } : null; } catch { return null; }
+}
+function parseJoyalukkas(text) {
+  const j = joyalukkasRow(text); if (!j) return {};
+  const map = { '24K': 'GOLD_24KT_RATE', '22K': 'GOLD_22KT_RATE', '18K': 'GOLD_18KT_RATE', '14K': 'GOLD_14KT_RATE', silver: 'SILVER_RATE', platinum: 'PLATINUM_RATE' };
+  const out = {};
+  for (const [k, f] of Object.entries(map)) { const v = Number(j.row[f]); if (v > 0) out[k] = v; }
+  return out;
+}
+function updatedJoyalukkas(text) { // "2026-12-12 10:54:06", site time is IST
+  const j = joyalukkasRow(text); if (!j || !j.time) return null;
+  const d = new Date(String(j.time).replace(' ', 'T') + '+05:30');
+  return isNaN(d) ? null : d.toISOString();
+}
+module.exports = { parseGoodreturns, parseGeneric, parseTanishq, parseMalabar, updatedMalabar, parseKalyan, parseJoyalukkas, updatedJoyalukkas };

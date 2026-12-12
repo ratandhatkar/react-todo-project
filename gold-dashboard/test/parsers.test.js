@@ -2,10 +2,22 @@
 const assert = require('assert');
 const { parseTanishq, parseMalabar, updatedMalabar, parseGoodreturns } = require('../parsers');
 
-const malabar = '<div class="sc-guWVcn kobkGZ"><h2 class="sc-hSjcQI iJgOaU">Malabar Gold Rate</h2><div class="sc-jTzXrq jYxSbk"><h3 class="sc-jnlrJd kxJmCg">13255.00 INR/gms</h3><p class="sc-gPZzfO dPLZmA">22k (916)</p></div><div class="sc-jTzXrq jYxSbk"><h3 class="sc-jnlrJd kxJmCg">14460.00 INR/gms</h3><p class="sc-gPZzfO dPLZmA">24k (999)</p></div><p class="sc-gLLmNS bfQdMv">Last updated:2026-11-09,10:09:56</p></div>';
-assert.deepStrictEqual(parseMalabar(malabar), { '22K': 13255, '24K': 14460 });
-assert.strictEqual(updatedMalabar(malabar), '2026-11-09T04:39:56.000Z'); // 10:09:56 IST
+// Real response captured 2026-12-12 from Malabar's getMetalRate GraphQL GET (includes stale rows: 9k dated 2026-11-30, 99.9x purities).
+const malabar = JSON.stringify({ data: { getMetalRate: { items: [
+  { entry_date: '2026-12-12', entry_time: '09:26:48', purity: '14k', unit: 'G', rate: '7550.00', country: 'India', state: '' },
+  { entry_date: '2026-12-12', entry_time: '09:26:48', purity: '18k', unit: 'G', rate: '9710.00', country: 'India', state: '' },
+  { entry_date: '2026-12-12', entry_time: '09:26:48', purity: '21k', unit: 'G', rate: '11326.00', country: 'India', state: '' },
+  { entry_date: '2026-12-12', entry_time: '09:26:48', purity: '22k', unit: 'G', rate: '11865.00', country: 'India', state: '' },
+  { entry_date: '2026-12-12', entry_time: '09:26:48', purity: '24k', unit: 'G', rate: '12944.00', country: 'India', state: '' },
+  { entry_date: '2026-12-12', entry_time: '09:26:48', purity: '99.5', unit: 'G', rate: '12879.00', country: 'India', state: '' },
+  { entry_date: '2026-01-12', entry_time: '14:01:47', purity: '99.92', unit: 'G', rate: '14203.00', country: 'India', state: '' },
+  { entry_date: '2026-11-30', entry_time: '14:27:54', purity: '9k', unit: 'G', rate: '4764.00', country: 'India', state: '' },
+] } } });
+assert.deepStrictEqual(parseMalabar(malabar), { '14K': 7550, '18K': 9710, '21K': 11326, '22K': 11865, '24K': 12944 }); // stale 9k and non-karat purities dropped
+assert.strictEqual(updatedMalabar(malabar), '2026-12-12T03:56:48.000Z'); // 09:26:48 IST
 assert.deepStrictEqual(parseMalabar('<html>blocked</html>'), {});
+assert.deepStrictEqual(parseMalabar('{"errors":[{"message":"x"}]}'), {});
+assert.strictEqual(updatedMalabar('nope'), null);
 
 const tanishq = '<span class="goldpurity-rate" data-goldrate22kt="13305" data-goldrate24kt="14515" data-goldrate18kt="10886"></span>';
 assert.deepStrictEqual(parseTanishq(tanishq), { '22K': 13305, '24K': 14515, '18K': 10886 });

@@ -72,13 +72,17 @@ function pushHist(k, t, v) {
 }
 
 // ---------- retail (Indian jewellers / benchmarks) ----------
+const MALABAR_URL = 'https://www.malabargoldanddiamonds.com/graphql-magento?' + new URLSearchParams({
+  query: 'query getMetalRate($filter: MetalRateFilterInput) { getMetalRate(filter: $filter) { items { entry_date entry_time purity unit rate country state } } }',
+  variables: JSON.stringify({ filter: { metal_type: 'gold', country: 'India' } }),
+});
 // Add/adjust jeweller feeds here. URLs can be overridden with env FEED_<ID>.
 // Only goodreturns is verified; the others depend on the jeweller serving rates in static HTML,
 // and show "no feed" in the UI if they don't. Use manual-rates.json to fill gaps.
 const FEEDS = [
   { id: 'goodreturns', name: 'Goodreturns (India avg)', url: 'https://www.goodreturns.in/gold-rates/', parse: parseGoodreturns },
   { id: 'tanishq', name: 'Tanishq', url: 'https://www.tanishq.co.in/gold-rate.html?lang=en_IN', parse: parseTanishq },
-  { id: 'malabar', name: 'Malabar Gold & Diamonds', url: 'https://www.malabargoldanddiamonds.com/in/pan-india/en/live-gold-rate.html', parse: parseMalabar, updated: updatedMalabar },
+  { id: 'malabar', name: 'Malabar Gold & Diamonds', url: MALABAR_URL, parse: parseMalabar, updated: updatedMalabar },
   { id: 'kalyan', name: 'Kalyan Jewellers', url: 'https://www.kalyanjewellers.net/gold-rate-today.php', parse: parseGeneric },
   { id: 'joyalukkas', name: 'Joyalukkas', url: 'https://www.joyalukkas.in/gold-rate', parse: parseGeneric },
   { id: 'png', name: 'PNG Jewellers', url: 'https://www.pngjewellers.com/todays-rates', parse: parseGeneric },

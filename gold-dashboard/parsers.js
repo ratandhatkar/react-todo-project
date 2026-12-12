@@ -3,11 +3,11 @@
 const num = s => Number(String(s).replace(/[₹,\s]/g, ''));
 // Parses Goodreturns' "Gold Rate Today" markdown/html: first row of the per-gram table.
 function parseGoodreturns(text) {
+  // Intro sentence: "₹12,938 per gram for 24 karat gold (99.9% purity), ₹11,860 per gram for 22 karat gold ..."
+  // (the price comes BEFORE its karat label). Works on raw HTML (entities/tags) and on plain text/markdown.
+  const plain = text.replace(/<[^>]+>/g, ' ').replace(/&#8377;|&#x20b9;|&rupee;/gi, '₹');
   const out = {};
-  for (const k of ['24', '22', '18']) {
-    const m = text.match(new RegExp(`${k}\\s*karat gold[^₹]*₹\\s*([\\d,]+)`, 'i'));
-    if (m) out[k + 'K'] = num(m[1]);
-  }
+  for (const m of plain.matchAll(/₹\s*([\d,]+(?:\.\d+)?)\s*per gram for\s*(\d{1,2})\s*karat gold/gi)) out[m[2] + 'K'] = num(m[1]);
   return out;
 }
 // Generic "24K Gold ₹14,195" style parser for jeweller pages that expose plain text.

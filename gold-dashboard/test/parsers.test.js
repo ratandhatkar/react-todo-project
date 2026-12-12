@@ -1,6 +1,6 @@
 // Run: node test/parsers.test.js   (fixtures are the markup captured from the live sites on 2026-11-09)
 const assert = require('assert');
-const { parseTanishq, parseMalabar, updatedMalabar, parseGoodreturns } = require('../parsers');
+const { parseTanishq, parseMalabar, updatedMalabar, parseGoodreturns, parseKalyan, parseJoyalukkas, updatedJoyalukkas } = require('../parsers');
 
 // Real response captured 2026-12-12 from Malabar's getMetalRate GraphQL GET (includes stale rows: 9k dated 2026-11-30, 99.9x purities).
 const malabar = JSON.stringify({ data: { getMetalRate: { items: [
@@ -24,6 +24,19 @@ assert.deepStrictEqual(parseTanishq(tanishq), { '22K': 13305, '24K': 14515, '18K
 const tableOnly = '<h3>22 Kt Gold Rate</h3><table class="table goldrate-table fixedhgt"><thead><tr><th>Grammage</th></tr></thead><tbody><tr><td>1 G</td><td><span>₹ 13305</span><div>';
 assert.deepStrictEqual(parseTanishq(tableOnly), { '22K': 13305 });
 assert.deepStrictEqual(parseTanishq('<html>Access Denied</html>'), {});
+// Kalyan: first table of store.kalyanjewellers.net/gold-rate/india/en captured 2026-12-12 (React <!-- --> markers included), per 10 g.
+const kalyan = '<h2>x</h2><table><thead><tr><th>Gold Purity per 10g</th><th>Today</th><th>Yesterday</th></tr></thead><tbody><tr><td>24k</td><td>₹<!-- -->129440</td><td>₹<!-- -->128510</td></tr><tr><td>22k</td><td>₹<!-- -->118650</td><td>₹<!-- -->117800</td></tr><tr><td>18k</td><td>₹<!-- -->97080</td><td>₹<!-- -->96380</td></tr><tr><td>14k</td><td>₹<!-- -->75510</td><td>₹<!-- -->74960</td></tr></tbody></table><table><thead><tr><th>24K Gold Purity</th></tr></thead><tbody><tr><td>1gm</td><td>₹<!-- -->12944</td></tr></tbody></table>';
+assert.deepStrictEqual(parseKalyan(kalyan), { '24K': 12944, '22K': 11865, '18K': 9708, '14K': 7551 });
+assert.deepStrictEqual(parseKalyan('<html>Access Denied</html>'), {});
+
+// Joyalukkas: real getgoldrates response captured 2026-12-12 (online store).
+const joy = '{"data":{"getgoldrates":{"Id":null,"Message":"Branchwise Daily Rate","Status":200,"metal_rate_time":"2026-12-12 10:54:06","Data":[{"Id":null,"BRANCH_CODE":"ECM","BRANCH_NAME":"ONLINE SHOP BANGALORE","GOLD_14KT_RATE":"7550","GOLD_18KT_RATE":"9708","GOLD_22KT_RATE":"11865","GOLD_24KT_RATE":"12944","SILVER_RATE":"170","SILVER_RATE100":"170","SILVER_RATE999":"170","PLATINUM_RATE":"5553","__typename":"GoldRates"}],"__typename":"GetGoldRatesOutput"}}}';
+assert.deepStrictEqual(parseJoyalukkas(joy), { '24K': 12944, '22K': 11865, '18K': 9708, '14K': 7550, silver: 170, platinum: 5553 });
+assert.strictEqual(updatedJoyalukkas(joy), '2026-12-12T05:24:06.000Z'); // 10:54:06 IST
+assert.deepStrictEqual(parseJoyalukkas('{"errors":[{"message":"x"}]}'), {});
+assert.deepStrictEqual(parseJoyalukkas('<html>blocked</html>'), {});
+assert.strictEqual(updatedJoyalukkas('nope'), null);
+
 // Goodreturns: raw HTML (captured 2026-12-12) and plain-text/markdown (captured 2026-11-07); price precedes its karat label.
 const grHtml = '<p>Today\'s gold price in India stands at <strong>&#8377;12,938</strong> per gram for 24 karat gold (99.9&percnt; purity), <strong>&#8377;11,860</strong> per gram for 22 karat gold (91.6&percnt; purity), and <strong>&#8377;9,704</strong> per gram for 18 karat gold (75&percnt; purity).</p>';
 assert.deepStrictEqual(parseGoodreturns(grHtml), { '24K': 12938, '22K': 11860, '18K': 9704 });

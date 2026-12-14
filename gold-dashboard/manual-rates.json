@@ -1,18 +1,3 @@
 {
-  "_comment": "Manually entered jeweller rates (INR per gram). Edit and save: the server reloads this file on every poll, no restart needed. 'updatedAt' is when the jeweller published it.",
-  "_comment2": "diamond/titanium: no free live spot feed exists for either (diamonds aren't commodity-traded; titanium metal pricing isn't publicly published), so these are reference prices you keep up to date by hand.",
-  "diamond": {
-    "name": "Diamond (1ct round, GIA VS1-G reference)",
-    "updatedAt": "2026-11-07T10:15:00+05:30",
-    "rates": {
-      "carat": 420000
-    }
-  },
-  "titanium": {
-    "name": "Titanium (Grade 2 ingot, commodity)",
-    "updatedAt": "2026-11-07T10:15:00+05:30",
-    "rates": {
-      "kg": 2450
-    }
-  }
+  "_comment": "Manually entered jeweller rates (INR per gram). Edit and save: the server reloads this file on every poll, no restart needed. 'updatedAt' is when the jeweller published it. Add a seller as \"id\": {name, updatedAt, rates} (ids: goodreturns, tanishq, malabar, kalyan, joyalukkas, png); it is used only while that seller's live feed is unavailable."
 }

@@ -32,12 +32,9 @@ async function get(url, asJson) {
 const state = {
   spot: { gold: null, silver: null, usdinr: null, updatedAt: null, error: null },
   retail: {}, // id -> {id,name,rates:{24K..},updatedAt,source,status,error}
-  reference: {}, // id -> {id,name,rates:{...}}; non-jeweller, manual-only items (diamond, titanium: no live spot feed exists)
   history: { gold: [], silver: [] }, // [{t, v}] spot, INR/g parity
   serverTime: null,
 };
-// Items with no public live-spot feed; filled from manual-rates.json only, rendered separately from the jeweller table.
-const REFERENCE_IDS = ['diamond', 'titanium'];
 const MAX_HIST = 720;
 
 // ---------- spot (international) ----------
@@ -107,23 +104,11 @@ function mockRetail() {
     malabar: mk('Malabar Gold & Diamonds', 0.998), kalyan: mk('Kalyan Jewellers', 0.985, 'fetch'),
     joyalukkas: mk('Joyalukkas', 0.999), png: mk('PNG Jewellers', 1.001) };
 }
-function mockReference() {
-  const t = Date.now() / 1000;
-  const carat = 420000 * (1 + 0.015 * Math.sin(t / 37) + (Math.random() - 0.5) * 0.003);
-  const kg = 2450 * (1 + 0.02 * Math.sin(t / 29) + (Math.random() - 0.5) * 0.004);
-  return {
-    diamond: { name: 'Diamond (1ct round, GIA VS1-G reference)', rates: { carat: Math.round(carat) } },
-    titanium: { name: 'Titanium (Grade 2 ingot, commodity)', rates: { kg: Math.round(kg) } },
-  };
-}
-
 async function fetchRetail() {
   const now = new Date().toISOString();
   if (MOCK) {
     for (const [id, v] of Object.entries(mockRetail()))
       state.retail[id] = { id, name: v.name, rates: v.rates, updatedAt: now, fetchedAt: now, timeSource: v.timeSource, source: 'mock', status: 'mock', error: null };
-    for (const [id, v] of Object.entries(mockReference()))
-      state.reference[id] = { id, name: v.name, rates: v.rates, updatedAt: now, source: 'mock', status: 'mock' };
     H.upsertRetail(Object.values(state.retail).map(r => ({ ...r, status: 'live' })));
     return;
   }
@@ -148,10 +133,6 @@ function applyManual() {
   let m; try { m = JSON.parse(fs.readFileSync(path.join(__dirname, 'manual-rates.json'), 'utf8')); } catch { return; }
   for (const [id, v] of Object.entries(m)) {
     if (id.startsWith('_') || !v.rates) continue;
-    if (REFERENCE_IDS.includes(id)) {
-      state.reference[id] = { id, name: v.name || id, rates: v.rates, updatedAt: v.updatedAt ? new Date(v.updatedAt).toISOString() : null, source: 'manual', status: 'manual' };
-      continue;
-    }
     const cur = state.retail[id];
     if (cur && cur.status === 'live') continue;
     state.retail[id] = { id, name: v.name || id, rates: v.rates, prevRates: cur && cur.prevRates, updatedAt: v.updatedAt ? new Date(v.updatedAt).toISOString() : null, source: 'manual', status: 'manual', error: null };
@@ -174,7 +155,7 @@ function snapshot() {
     return out;
   });
   annotatePeers(retail, PEER_TOLERANCE_PCT);
-  return { serverTime: new Date().toISOString(), mock: MOCK, peerTolerancePct: PEER_TOLERANCE_PCT, spot: state.spot, parity, retail, reference: state.reference, history: state.history, signals: computeSignals(parity) };
+  return { serverTime: new Date().toISOString(), mock: MOCK, peerTolerancePct: PEER_TOLERANCE_PCT, spot: state.spot, parity, retail, history: state.history, signals: computeSignals(parity) };
 }
 
 // ---------- buy/sell signals (moving-average trend + mean reversion) ----------
@@ -190,11 +171,6 @@ function computeSignals(parity) {
   } else {
     out.gold = { asset: 'gold', label: 'Gold', status: 'insufficient-data', reason: 'Waiting for first spot price.' };
     out.silver = { asset: 'silver', label: 'Silver', status: 'insufficient-data', reason: 'Waiting for first spot price.' };
-  }
-  for (const id of REFERENCE_IDS) {
-    const r = state.reference[id];
-    out[id] = { asset: id, label: r ? r.name : id, status: 'insufficient-data',
-      reason: 'No public live or historical price feed exists for this item — only a manually-entered reference rate (see manual-rates.json). A trend signal needs a daily price series, so buy/sell timing cannot be assessed; treat the current rate as a snapshot only.' };
   }
   return out;
 }

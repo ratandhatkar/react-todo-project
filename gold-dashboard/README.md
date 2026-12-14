@@ -38,7 +38,7 @@ Node's built-in `fetch` ignores `HTTP(S)_PROXY` by default. If you run the serve
 ## Data honesty
 Jeweller sites have no public API and many render rates with JavaScript or block bots. Each seller shows one badge:
 `live` (parsed from the site) · `manual` (from `manual-rates.json`) · `stale` (last good value, feed now failing) · `no feed` (nothing available). No numbers are invented.
-To fill gaps, edit `manual-rates.json` (reloaded each poll). A manual row is only used while a seller's live feed is unavailable. The file currently holds only the diamond/titanium reference prices; add a seller entry (e.g. `"png": {name, updatedAt, rates}`) as a fallback if you want one. To fix a feed, change its URL with `FEED_TANISHQ=<url>` etc. or edit the `FEEDS` list / parser in `server.js`.
+To fill gaps, edit `manual-rates.json` (reloaded each poll). A manual row is only used while a seller's live feed is unavailable. The file is currently empty of rates; add a seller entry (e.g. `"png": {name, updatedAt, rates}`) as a fallback if you want one. To fix a feed, change its URL with `FEED_TANISHQ=<url>` etc. or edit the `FEEDS` list / parser in `server.js`.
 
 Env: `PORT`, `DATA_FILE`, `SPOT_INTERVAL_MS`, `RETAIL_INTERVAL_MS`, `IMPORT_DUTY`.
 

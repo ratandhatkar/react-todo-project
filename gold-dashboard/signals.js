@@ -1,6 +1,6 @@
 'use strict';
 // Rule-based buy/sell signal from a daily price series: moving averages (trend),
-// 1y percentile rank (mean reversion), and 30d momentum. No history (diamond/titanium) -> insufficient-data.
+// 1y percentile rank (mean reversion), and 30d momentum. No history -> insufficient-data.
 
 function sma(arr, n) {
   if (arr.length < n) return null;
@@ -17,7 +17,7 @@ function pctRank(arr, v) {
 function trendSignal(asset, label, values, current) {
   const n = values.length;
   if (n < 30 || current == null) {
-    return { asset, label, status: 'insufficient-data', reason: 'No price history available for this item (manual reference only) — a trend signal needs a daily series.' };
+    return { asset, label, status: 'insufficient-data', reason: 'No price history available for this item — a trend signal needs a daily series.' };
   }
   const haveLongMA = n >= 200;
   const sma50 = sma(values, Math.min(50, n));

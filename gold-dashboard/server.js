@@ -16,7 +16,9 @@ const OZ = 31.1034768;
 // India landed-cost parity assumptions (override via env). Duty on gold; GST excluded from parity.
 const IMPORT_DUTY = Number(process.env.IMPORT_DUTY ?? 0.06);
 
-// Jeweller sites sit behind bot protection and may geo-restrict; a browser-like request from an Indian IP works best.
+// Jeweller sites sit behind bot protection (WAF challenges keyed on TLS/header/cookie/JS fingerprint, not just IP
+// geography — confirmed by testing from a residential Indian IP that Tanishq still blocks, see README); a
+// browser-like request is the best a zero-dependency fetch can do, but some feeds may still need a real browser.
 const UA = process.env.USER_AGENT || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 async function get(url, asJson) {
   const r = await fetch(url, { headers: { 'user-agent': UA, accept: asJson ? 'application/json,*/*' : 'text/html,application/xhtml+xml,*/*;q=0.8', 'accept-language': 'en-IN,en;q=0.9' }, signal: AbortSignal.timeout(15000) });

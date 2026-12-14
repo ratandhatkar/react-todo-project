@@ -41,3 +41,8 @@ Jeweller sites have no public API and many render rates with JavaScript or block
 To fill gaps, edit `manual-rates.json` (reloaded each poll). A manual row is only used while a seller's live feed is unavailable; the PNG entry there is a dated 7 Nov 2026 app-screenshot fallback, so a stale PNG row means its live feed is down. To fix a feed, change its URL with `FEED_TANISHQ=<url>` etc. or edit the `FEEDS` list / parser in `server.js`.
 
 Env: `PORT`, `DATA_FILE`, `SPOT_INTERVAL_MS`, `RETAIL_INTERVAL_MS`, `IMPORT_DUTY`.
+
+## Freshness and outlier flags
+
+- **"checked 5 min ago"** in the Updated column means the seller's page carries no publish time (Goodreturns, Kalyan, Tanishq), so the time shown is when this server last read it. Sellers with a real site timestamp (Malabar, Joyalukkas, PNG) show that time.
+- **"off peers ±x%"** is shown when a seller's 24K rate differs from the median of the live sellers (at least 3 needed) by more than `PEER_TOLERANCE_PCT` (default 0.5). It usually means the seller's page is stale or uses a different rate basis. Test: `node test/peers.test.js`.

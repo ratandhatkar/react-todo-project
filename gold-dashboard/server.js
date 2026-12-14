@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const H = require('./history');
 const S = require('./signals');
+const { annotatePeers } = require('./peers');
 const { parseGoodreturns, parseTanishq, parseMalabar, updatedMalabar, parseKalyan, parseJoyalukkas, updatedJoyalukkas, parsePng, updatedPng } = require('./parsers');
 
 const PORT = Number(process.env.PORT) || 4000;
@@ -15,6 +16,7 @@ const RETAIL_MS = Number(process.env.RETAIL_INTERVAL_MS) || 300000;
 const OZ = 31.1034768;
 // India landed-cost parity assumptions (override via env). Duty on gold; GST excluded from parity.
 const IMPORT_DUTY = Number(process.env.IMPORT_DUTY ?? 0.06);
+const PEER_TOLERANCE_PCT = Number(process.env.PEER_TOLERANCE_PCT ?? 0.5);
 
 // Jeweller sites sit behind bot protection (WAF challenges keyed on TLS/header/cookie/JS fingerprint, not just IP
 // geography — confirmed by testing from a residential Indian IP that Tanishq still blocks, see README); a
@@ -98,11 +100,11 @@ const FEEDS = [
 function mockRetail() {
   const g = state.spot.gold ? (state.spot.gold.usdOz / OZ) * state.spot.usdinr : 12600;
   const s = state.spot.silver ? (state.spot.silver.usdOz / OZ) * state.spot.usdinr : 150;
-  const mk = (name, prem) => ({ name, rates: {
+  const mk = (name, prem, timeSource = 'site') => ({ name, timeSource, rates: {
     '24K': Math.round(g * (1 + IMPORT_DUTY) * prem), '22K': Math.round(g * (1 + IMPORT_DUTY) * prem * 22 / 24),
     '18K': Math.round(g * (1 + IMPORT_DUTY) * prem * 18 / 24), silver: Math.round(s * (1 + 0.06) * prem) } });
-  return { goodreturns: mk('Goodreturns (India avg)', 1.0), tanishq: mk('Tanishq', 1.004),
-    malabar: mk('Malabar Gold & Diamonds', 0.998), kalyan: mk('Kalyan Jewellers', 1.002),
+  return { goodreturns: mk('Goodreturns (India avg)', 1.0, 'fetch'), tanishq: mk('Tanishq', 1.004, 'fetch'),
+    malabar: mk('Malabar Gold & Diamonds', 0.998), kalyan: mk('Kalyan Jewellers', 0.985, 'fetch'),
     joyalukkas: mk('Joyalukkas', 0.999), png: mk('PNG Jewellers', 1.001) };
 }
 function mockReference() {
@@ -119,7 +121,7 @@ async function fetchRetail() {
   const now = new Date().toISOString();
   if (MOCK) {
     for (const [id, v] of Object.entries(mockRetail()))
-      state.retail[id] = { id, name: v.name, rates: v.rates, updatedAt: now, fetchedAt: now, source: 'mock', status: 'mock', error: null };
+      state.retail[id] = { id, name: v.name, rates: v.rates, updatedAt: now, fetchedAt: now, timeSource: v.timeSource, source: 'mock', status: 'mock', error: null };
     for (const [id, v] of Object.entries(mockReference()))
       state.reference[id] = { id, name: v.name, rates: v.rates, updatedAt: now, source: 'mock', status: 'mock' };
     H.upsertRetail(Object.values(state.retail).map(r => ({ ...r, status: 'live' })));
@@ -132,7 +134,7 @@ async function fetchRetail() {
       const rates = f.parse(text);
       if (!rates['24K'] && !rates['22K']) throw new Error('no rates found in page (blocked, geo-restricted or layout changed)');
       const pub = f.updated && f.updated(text);
-      state.retail[f.id] = { id: f.id, name: f.name, rates, prevRates: prev && prev.rates, updatedAt: pub || now, fetchedAt: now, source: 'live', status: 'live', error: null };
+      state.retail[f.id] = { id: f.id, name: f.name, rates, prevRates: prev && prev.rates, updatedAt: pub || now, fetchedAt: now, timeSource: pub ? 'site' : 'fetch', source: 'live', status: 'live', error: null };
     } catch (e) {
       if (!prev || prev.source === 'live' || prev.status === 'nofeed')
         state.retail[f.id] = { ...(prev && prev.rates ? prev : { id: f.id, name: f.name, rates: {} }), status: prev && prev.rates && prev.rates['24K'] ? 'stale' : 'nofeed', error: e.message };
@@ -171,7 +173,8 @@ function snapshot() {
     if (parity && r.rates && r.rates['24K']) out.premiumPct24 = (r.rates['24K'] / parity.gold24Landed - 1) * 100;
     return out;
   });
-  return { serverTime: new Date().toISOString(), mock: MOCK, spot: state.spot, parity, retail, reference: state.reference, history: state.history, signals: computeSignals(parity) };
+  annotatePeers(retail, PEER_TOLERANCE_PCT);
+  return { serverTime: new Date().toISOString(), mock: MOCK, peerTolerancePct: PEER_TOLERANCE_PCT, spot: state.spot, parity, retail, reference: state.reference, history: state.history, signals: computeSignals(parity) };
 }
 
 // ---------- buy/sell signals (moving-average trend + mean reversion) ----------

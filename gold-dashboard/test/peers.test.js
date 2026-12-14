@@ -1,0 +1,15 @@
+'use strict';
+const assert = require('assert');
+const { annotatePeers } = require('../peers');
+const mk = (id, v, status = 'live') => ({ id, status, rates: v == null ? {} : { '24K': v } });
+let r = [mk('a', 12845), mk('b', 12846), mk('c', 12850), mk('k', 12944), mk('m', 12000, 'manual')];
+const med = annotatePeers(r, 0.5);
+assert.strictEqual(med, 12848);
+assert.ok(r.find(x => x.id === 'k').peerOutlier, 'kalyan +0.75% flagged');
+assert.ok(r.find(x => x.id === 'm').peerOutlier, 'manual far row flagged but not in median');
+assert.ok(!r.find(x => x.id === 'a').peerOutlier);
+r = [mk('a', 100), mk('b', 200)];
+annotatePeers(r); assert.ok(r.every(x => x.peerDeviationPct === null && !x.peerOutlier), 'needs 3 peers');
+r = [mk('a', 12845), mk('b', null), mk('c', 12850), mk('d', 12846)];
+annotatePeers(r); assert.ok(r.every(x => !x.peerOutlier));
+console.log('peers ok');

@@ -92,9 +92,9 @@ function render(d){
  $('rows').innerHTML=rs.map(r=>{const R=r.rates||{},has=R['24K']!=null;
   const cell=(k,id)=>{if(R[k]==null)return '<td class="na">—</td>';const f=flash(r.id+k,R[k]);return `<td class="${f}">${inr(R[k])}</td>`};
   const pr=r.premiumPct24,lab={live:'live',manual:'manual',stale:'stale',nofeed:'no feed',mock:'demo'}[r.status]||r.status;
-  return `<tr><td>${r.name}<span class="badge ${r.status}" title="${r.error||''}">${lab}</span></td>${cell('24K')}${cell('22K')}${cell('18K')}${cell('silver')}
-  <td class="${pr==null?'na':pr>=0?'up':'down'}">${pr==null?'—':(pr>=0?'+':'')+pr.toFixed(2)+'%'}</td><td class="na">${has?ago(r.updatedAt):'—'}</td></tr>`}).join('');
- $('note').textContent=(d.mock?'DEMO MODE: synthetic numbers. ':'')+'"vs parity" compares the seller’s 24K rate with spot × USD/INR × (1 + import duty); retail rates also include making/margin, and exclude 3% GST. "manual" rows come from manual-rates.json; "no feed" means the site could not be read automatically.'}
+  return `<tr><td>${r.name}<span class="badge ${r.status}" title="${r.error||''}">${lab}</span>${r.peerOutlier?`<span class="badge stale" title="24K differs from the median of live sellers by ${r.peerDeviationPct.toFixed(2)}%; may be stale or on a different rate basis">off peers ${r.peerDeviationPct>0?'+':''}${r.peerDeviationPct.toFixed(1)}%</span>`:''}</td>${cell('24K')}${cell('22K')}${cell('18K')}${cell('silver')}
+  <td class="${pr==null?'na':pr>=0?'up':'down'}">${pr==null?'—':(pr>=0?'+':'')+pr.toFixed(2)+'%'}</td><td class="na">${has?(r.timeSource==='fetch'?'checked ':'')+ago(r.updatedAt):'—'}</td></tr>`}).join('');
+ $('note').textContent=(d.mock?'DEMO MODE: synthetic numbers. ':'')+'"vs parity" compares the seller’s 24K rate with spot × USD/INR × (1 + import duty); retail rates also include making/margin, and exclude 3% GST. "manual" rows come from manual-rates.json; "no feed" means the site could not be read automatically. "checked" means the site gives no publish time, so this is when we last read it. "off peers" flags a 24K rate more than '+(d.peerTolerancePct??0.5)+'% from the live-seller median.'}
 // ---------- buy/sell signals ----------
 function renderSignals(sig){
  if(!sig){$('signals').innerHTML='';return}

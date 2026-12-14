@@ -79,4 +79,25 @@ function updatedJoyalukkas(text) { // "2026-12-12 10:54:06", site time is IST
   const d = new Date(String(j.time).replace(' ', 'T') + '+05:30');
   return isNaN(d) ? null : d.toISOString();
 }
-module.exports = { parseGoodreturns, parseGeneric, parseTanishq, parseMalabar, updatedMalabar, parseKalyan, parseJoyalukkas, updatedJoyalukkas };
+// PNG: pngjewellers.com/pages/metal-rates is a server-rendered Shopify page (the same list is in the site header popup):
+// <li>24K Gold <span class="price">₹12787</span></li> ... <li>Platinum <span class="price">₹5820</span></li> <li>Silver ...</li>
+// <span id="update-time"> Saturday, December 12, 2026 at 09:47 AM </span>. This is the ONLINE-purchase rate.
+function parsePng(text) {
+  const out = {};
+  for (const m of text.matchAll(/<li>\s*(?:(\d{1,2})K Gold|(Platinum)|(Silver))\s*<span[^>]*class="price"[^>]*>\s*₹\s*([\d,]+(?:\.\d+)?)\s*<\/span>/gi)) {
+    const key = m[1] ? m[1] + 'K' : m[2] ? 'platinum' : 'silver';
+    if (!(key in out)) out[key] = num(m[4]); // the list appears twice on the page; first wins
+  }
+  return out;
+}
+function updatedPng(text) { // "Saturday, December 12, 2026 at 09:47 AM", site time is IST
+  const m = text.match(/id="update-time"[^>]*>\s*(?:\w+,\s*)?([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\s+at\s+(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!m) return null;
+  const mon = ['january','february','march','april','may','june','july','august','september','october','november','december'].indexOf(m[1].toLowerCase());
+  if (mon < 0) return null;
+  let h = Number(m[4]) % 12; if (/pm/i.test(m[6])) h += 12;
+  const pad = n => String(n).padStart(2, '0');
+  const d = new Date(`${m[3]}-${pad(mon + 1)}-${pad(Number(m[2]))}T${pad(h)}:${m[5]}:00+05:30`);
+  return isNaN(d) ? null : d.toISOString();
+}
+module.exports = { parseGoodreturns, parseGeneric, parseTanishq, parseMalabar, updatedMalabar, parseKalyan, parseJoyalukkas, updatedJoyalukkas, parsePng, updatedPng };

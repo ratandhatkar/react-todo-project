@@ -5,7 +5,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const H = require('./history');
-const { parseGoodreturns, parseGeneric, parseTanishq, parseMalabar, updatedMalabar, parseKalyan, parseJoyalukkas, updatedJoyalukkas, parsePng, updatedPng } = require('./parsers');
+const S = require('./signals');
+const { parseGoodreturns, parseTanishq, parseMalabar, updatedMalabar, parseKalyan, parseJoyalukkas, updatedJoyalukkas, parsePng, updatedPng } = require('./parsers');
 
 const PORT = Number(process.env.PORT) || 4000;
 const MOCK = process.env.MOCK === '1';
@@ -154,20 +155,43 @@ function applyManual() {
 }
 
 // ---------- derived ----------
-function snapshot() {
+function computeParity() {
   const { spot } = state;
-  let parity = null;
-  if (spot.gold && spot.usdinr) {
-    const g = (spot.gold.usdOz / OZ) * spot.usdinr, s = (spot.silver.usdOz / OZ) * spot.usdinr;
-    const gPrev = (spot.gold.prevUsdOz / OZ) * spot.usdinr;
-    parity = { gold24Raw: g, gold24Landed: g * (1 + IMPORT_DUTY), silverRaw: s, gold24Prev: gPrev, importDuty: IMPORT_DUTY };
-  }
+  if (!spot.gold || !spot.usdinr) return null;
+  const g = (spot.gold.usdOz / OZ) * spot.usdinr, s = (spot.silver.usdOz / OZ) * spot.usdinr;
+  const gPrev = (spot.gold.prevUsdOz / OZ) * spot.usdinr;
+  return { gold24Raw: g, gold24Landed: g * (1 + IMPORT_DUTY), silverRaw: s, gold24Prev: gPrev, importDuty: IMPORT_DUTY };
+}
+function snapshot() {
+  const parity = computeParity();
   const retail = Object.values(state.retail).map(r => {
     const out = { ...r };
     if (parity && r.rates && r.rates['24K']) out.premiumPct24 = (r.rates['24K'] / parity.gold24Landed - 1) * 100;
     return out;
   });
-  return { serverTime: new Date().toISOString(), mock: MOCK, spot, parity, retail, reference: state.reference, history: state.history };
+  return { serverTime: new Date().toISOString(), mock: MOCK, spot: state.spot, parity, retail, reference: state.reference, history: state.history, signals: computeSignals(parity) };
+}
+
+// ---------- buy/sell signals (moving-average trend + mean reversion) ----------
+function computeSignals(parity) {
+  if (parity === undefined) parity = computeParity();
+  const rows = H.query('5y');
+  const out = {};
+  if (parity) {
+    const goldSeries = rows.filter(r => r.xau != null).map(r => (r.xau / H.OZ) * r.inr);
+    const silverSeries = rows.filter(r => r.xag != null).map(r => (r.xag / H.OZ) * r.inr);
+    out.gold = S.trendSignal('gold', 'Gold (₹/g, 24K landed basis)', goldSeries, parity.gold24Raw);
+    out.silver = S.trendSignal('silver', 'Silver (₹/g)', silverSeries, parity.silverRaw);
+  } else {
+    out.gold = { asset: 'gold', label: 'Gold', status: 'insufficient-data', reason: 'Waiting for first spot price.' };
+    out.silver = { asset: 'silver', label: 'Silver', status: 'insufficient-data', reason: 'Waiting for first spot price.' };
+  }
+  for (const id of REFERENCE_IDS) {
+    const r = state.reference[id];
+    out[id] = { asset: id, label: r ? r.name : id, status: 'insufficient-data',
+      reason: 'No public live or historical price feed exists for this item — only a manually-entered reference rate (see manual-rates.json). A trend signal needs a daily price series, so buy/sell timing cannot be assessed; treat the current rate as a snapshot only.' };
+  }
+  return out;
 }
 
 // ---------- http ----------
@@ -176,6 +200,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/api/rates') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(snapshot())); }
+  if (url === '/api/signals') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(computeSignals())); }
   if (url === '/api/history') {
     const range = new URL(req.url, 'http://x').searchParams.get('range') || '1y';
     res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ mock: MOCK, rows: H.query(range) }));

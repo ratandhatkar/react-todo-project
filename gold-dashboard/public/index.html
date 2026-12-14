@@ -27,6 +27,13 @@ th{font-size:12px;color:var(--mute);font-weight:600}tr:last-child td{border-bott
 .flash-up{animation:fu 1.6s}.flash-down{animation:fd 1.6s}
 @keyframes fu{from{background:color-mix(in srgb,var(--up) 30%,transparent)}}@keyframes fd{from{background:color-mix(in srgb,var(--down) 30%,transparent)}}
 .note{font-size:12px;color:var(--mute);margin-top:10px}.na{color:var(--mute)}
+.sig{border-left:4px solid var(--line)}
+.sig .verd{font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;display:inline-block;letter-spacing:.02em}
+.sig.buy{border-left-color:var(--up)}.sig.buy .verd{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}
+.sig.sell{border-left-color:var(--down)}.sig.sell .verd{background:color-mix(in srgb,var(--down) 18%,transparent);color:var(--down)}
+.sig.hold .verd{background:color-mix(in srgb,var(--mute) 18%,transparent);color:var(--mute)}
+.sig.na{border-left-color:var(--warn)}.sig.na .verd{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.sig .reason{font-size:12.5px;color:var(--mute);margin-top:8px;line-height:1.5}
 .ctl{display:flex;flex-wrap:wrap;gap:6px}.ctl button{font:inherit;font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}.ctl button.on{background:var(--gold);color:#fff;border-color:var(--gold)}.ctl .sep{width:12px}
 .tip{position:absolute;pointer-events:none;display:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px #0002;white-space:nowrap;transform:translate(-50%,-100%)}
 #banner{display:none;background:var(--warn);color:#000;padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:13px}
@@ -37,6 +44,9 @@ th{font-size:12px;color:var(--mute);font-weight:600}tr:last-child td{border-bott
 <div id="banner"></div>
 <h2>Market (international spot → INR)</h2>
 <div class="grid" id="spot"></div>
+<h2>Buy / sell signals</h2>
+<div class="grid" id="signals"></div>
+<p class="note">Rule-based, from each asset's own price history: 200-day / 50-day moving averages (trend), 1-year percentile rank (mean reversion) and 30-day momentum. It is a mechanical read of past prices, not financial advice — verify independently before acting.</p>
 <h2>History · daily</h2>
 <div class="card" id="hist">
  <div class="ctl" id="ctl"></div>
@@ -76,6 +86,7 @@ function render(d){
  if(dia)spotHtml+=`<div class="card"><div class="lbl">${dia.name}<span class="badge ${dia.status}">ref.</span></div><div class="big ${flash('dia',dia.rates.carat)}">${inr(dia.rates.carat)}<span class="sub">/ct</span></div><div class="sub">manual reference · no public live feed · updated ${ago(dia.updatedAt)}</div></div>`;
  if(ti)spotHtml+=`<div class="card"><div class="lbl">${ti.name}<span class="badge ${ti.status}">ref.</span></div><div class="big ${flash('ti',ti.rates.kg)}">${inr(ti.rates.kg)}<span class="sub">/kg</span></div><div class="sub">manual reference · no public live feed · updated ${ago(ti.updatedAt)}</div></div>`;
  $('spot').innerHTML=spotHtml;
+ renderSignals(d.signals);
  const order=['goodreturns','tanishq','malabar','kalyan','joyalukkas','png'];
  const rs=[...d.retail].sort((a,b)=>(order.indexOf(a.id)+99)%99-(order.indexOf(b.id)+99)%99);
  $('rows').innerHTML=rs.map(r=>{const R=r.rates||{},has=R['24K']!=null;
@@ -84,6 +95,18 @@ function render(d){
   return `<tr><td>${r.name}<span class="badge ${r.status}" title="${r.error||''}">${lab}</span></td>${cell('24K')}${cell('22K')}${cell('18K')}${cell('silver')}
   <td class="${pr==null?'na':pr>=0?'up':'down'}">${pr==null?'—':(pr>=0?'+':'')+pr.toFixed(2)+'%'}</td><td class="na">${has?ago(r.updatedAt):'—'}</td></tr>`}).join('');
  $('note').textContent=(d.mock?'DEMO MODE: synthetic numbers. ':'')+'"vs parity" compares the seller’s 24K rate with spot × USD/INR × (1 + import duty); retail rates also include making/margin, and exclude 3% GST. "manual" rows come from manual-rates.json; "no feed" means the site could not be read automatically.'}
+// ---------- buy/sell signals ----------
+function renderSignals(sig){
+ if(!sig){$('signals').innerHTML='';return}
+ const order=['gold','silver','diamond','titanium'];
+ const cls=v=>!v?'na':v.includes('STRONG BUY')||v==='BUY'?'buy':v.includes('STRONG SELL')||v==='SELL'?'sell':'hold';
+ $('signals').innerHTML=order.filter(k=>sig[k]).map(k=>{const s=sig[k];
+  if(s.status!=='ok')return `<div class="card sig na"><div class="lbl">${s.label||k}</div><span class="verd">NO SIGNAL</span><div class="reason">${s.reason}</div></div>`;
+  const c=cls(s.verdict);
+  const ma=s.sma200!=null?`200d avg ${inr2(s.sma200)} · 50d avg ${inr2(s.sma50)}`:`${Object.keys(s).length?'':''}50d avg ${inr2(s.sma50)} (building 200d history)`;
+  return `<div class="card sig ${c}"><div class="lbl">${s.label}</div><span class="verd">${s.verdict}</span>
+   <div class="sub" style="margin-top:6px">current ${inr2(s.current)} · ${ma}</div>
+   <div class="reason">${s.reason}</div></div>`}).join('')}
 // ---------- history chart ----------
 const OZ=31.1034768,COL=['var(--gold)','#2a7fd4','#c0392b','#12805c','#8e44ad','#e67e22','#7f8c8d'];
 const METRICS={gold:{l:'Gold ₹/g',f:r=>r.xau/OZ*r.inr,fmt:inr2},silver:{l:'Silver ₹/g',f:r=>r.xag/OZ*r.inr,fmt:inr2},xau:{l:'Gold $/oz',f:r=>r.xau,fmt:usd},xag:{l:'Silver $/oz',f:r=>r.xag,fmt:usd},fx:{l:'USD/INR',f:r=>r.inr,fmt:v=>v.toFixed(3)},retail:{l:'Jeweller 24K ₹/g',fmt:inr}};
